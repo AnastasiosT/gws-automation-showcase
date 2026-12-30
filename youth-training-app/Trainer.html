@@ -1,0 +1,136 @@
+<!DOCTYPE html><html lang="de"><head><base target="_top"><meta charset="utf-8">
+%%STIL%%
+<style>#mail{width:100%;padding:12px;border:1.5px solid var(--linie);border-radius:10px;background:var(--karte);color:var(--text);font:inherit}#login{max-width:420px}#login .k{width:100%;margin-top:14px}#code{font-size:24px;letter-spacing:.3em;text-align:center}
+.zurueck{background:none;border:0;color:var(--blau);font:inherit;min-height:44px;padding:0;text-decoration:underline}header.ohne{padding-bottom:14px}</style></head><body>
+<header class="ohne"><div class="oben" style="margin-bottom:0"><h1>Alli Tischtennis Trainer</h1><button type="button" id="neu" hidden>Aktualisieren</button></div><nav role="tablist" id="nav" class="vier" style="margin-top:10px" hidden><button role="tab" id="t2" aria-selected="true">Anmeldungen</button><button role="tab" id="t1" aria-selected="false">Info senden</button><button role="tab" id="t4" aria-selected="false">Mitglieder</button><button role="tab" id="t3" aria-selected="false">Zusatzbeitrag</button></nav></header>
+<main>
+<p id="laden" class="leise">Lädt ...</p>
+<section id="login" hidden>
+ <form id="f1"><h2>Anmelden</h2><p class="leise">Du bekommst einen 6-stelligen Code per E-Mail.</p>
+ <label class="feld" for="mail">E-Mail-Adresse</label><input type="email" id="mail" autocomplete="email" required>
+ <button class="k voll" id="holen">Code anfordern</button></form>
+ <form id="f2" hidden><h2>Code eingeben</h2><p class="leise" id="wohin"></p>
+ <label class="feld" for="code">Code aus der E-Mail</label><input type="text" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+ <button class="k voll" id="rein">Anmelden</button><button type="button" class="zurueck" id="andere">Andere Adresse oder neuer Code</button></form>
+</section>
+<section id="s1" hidden><div>
+ <h2>An Anmeldungen</h2><div class="chips" id="gruppen"></div>
+ <div id="lb"><h2 style="margin-top:20px">An Kontakte-Labels</h2><div class="chips" id="labels"></div></div><h2>Empfänger im BCC</h2><div class="karte"><div class="leise" id="anzahl">Wähle mindestens eine Gruppe.</div><div class="warn" id="ohne" hidden></div><ul class="liste" id="namen" hidden></ul></div>
+ <div id="ccb"><h2 style="margin-top:20px">CC (für alle sichtbar, freiwillig)</h2><div class="chips" id="cc"></div></div></div><div>
+ <h2>Vorlagen</h2><div class="chips" id="vorlagen"></div>
+ <label class="feld" for="betreff">Betreff</label><div class="leise" id="praefix" style="margin:-4px 0 8px"></div><input type="text" id="betreff" maxlength="150">
+ <label class="feld" for="text">Text</label><textarea id="text" maxlength="5000"></textarea>
+ <p class="leise">Alle Empfänger stehen im BCC. Unter der Mail steht dein Name, und der Jugendleiter bekommt eine Kopie.</p>
+ <div class="knoepfe" id="k1"><button class="k" type="button" id="test">Test an mich</button><button class="k voll" type="button" id="senden" disabled>Vorschau und senden</button></div>
+ <div class="karte" id="frage" style="margin-top:18px" hidden><b id="fragetext"></b><div id="vor"></div><div class="knoepfe"><button class="k" type="button" id="nein">Abbrechen</button><button class="k voll" type="button" id="jaa">Ja, senden</button></div></div></div>
+</section>
+<section id="s2" hidden><details class="karte" id="imp" style="margin-bottom:16px" hidden><summary>Formular hochladen</summary>
+ <p class="leise">Für Anmeldungen und Beitrittserklärungen auf Papier. PDF oder gut lesbares Foto, bis zu 5 Dateien. Sie gehen nur an den Jugendleiter, andere Trainer sehen sie nicht.</p>
+ <label class="feld" for="fkind">Name des Kindes</label><input type="text" id="fkind" autocomplete="off" maxlength="80">
+ <label class="feld" for="dwahl">Dateien</label><input type="file" id="dwahl" multiple accept="application/pdf,image/jpeg,image/png,image/heic">
+ <p class="leise">Auf den Formularen stehen Bankdaten. Lösch das Foto nach dem Hochladen bitte von deinem Handy.</p>
+ <button class="k voll" type="button" id="flos" style="width:100%">Hochladen</button></details><input type="search" id="suche" placeholder="Name suchen" aria-label="Name suchen"><div class="chips" id="filter"></div><p class="leise" id="stand"></p><div id="leute"></div>
+ <p style="margin-top:28px"><button type="button" class="zurueck" id="raus">Abmelden</button></p></section>
+<section id="s4" hidden><input type="search" id="msuche" placeholder="Name oder Label suchen" aria-label="Mitglieder nach Name oder Label suchen"><div class="chips" id="mfilter" style="margin-top:12px"></div>
+ <p class="leise" id="mstand"></p><div id="mleute"></div></section>
+%%BEITRAG_HTML%%
+<div id="meldung" role="status" hidden></div>
+</main>
+<script>
+var $=function(i){return document.getElementById(i)},sitz='',leute=[],filter='',offen=0,geladen=0,laedt=false,adresse='',darf=false,gewaehlt=[],zahl=0,lauf=0,sendet=false,ccWahl=[];
+function merken(t){sitz=t;try{if(t)localStorage.setItem('alliSitz',t);else localStorage.removeItem('alliSitz')}catch(e){}}
+try{sitz=localStorage.getItem('alliSitz')||''}catch(e){}
+function el(t,a,x){var e=document.createElement(t);for(var k in a||{})e.setAttribute(k,a[k]);if(x!=null)e.textContent=x;return e}
+var mz=null;
+function melde(t,f){clearTimeout(mz);var m=$('meldung'),l=!f&&/\.\.\.$/.test(t||'');m.hidden=!t;m.className=f==='warn'?'warn':f?'fehler':l?'laeuft':'';m.textContent=t||'';if(!t||l)return;
+ var z=el('button',{class:'zu',type:'button','aria-label':'Meldung schließen'});z.onclick=function(){melde('')};m.append(z);
+ if(!f)mz=setTimeout(function(){if(!m.querySelector('a,.k'))melde('')},8000)}
+function ruf(n,args,gut,schlecht){var r=google.script.run.withSuccessHandler(function(d){if(d&&d.abgemeldet){merken('');login();melde('Bitte neu anmelden.',true);return}gut(d)}).withFailureHandler(function(e){melde(e.message,true);if(schlecht)schlecht()});r[n].apply(r,args)}
+var wecker=null;
+function ablauf(ms){clearTimeout(wecker);wecker=setTimeout(function(){merken('');login();melde('Deine Anmeldezeit ist abgelaufen. Bitte neu anmelden.',true)},Math.min(Math.max(ms,0),2000000000))}
+function flosAus(x){['flos','fkind','dwahl'].forEach(function(i){$(i).disabled=x})}
+function login(){flosAus(false);ml=null;mlaedt=false;mlauf++;mf='';$('msuche').value='';$('mfilter').textContent='';$('mleute').textContent='';$('mstand').textContent='';$('s4').hidden=true;$('fkind').value='';$('dwahl').value='';$('imp').open=false;clearTimeout(wecker);aktiv=0;beitragLeeren();$('s3').hidden=true;$('laden').hidden=true;$('s2').hidden=true;$('s1').hidden=true;$('nav').hidden=true;darf=false;gewaehlt=[];zahl=0;ccWahl=[];sendet=false;$('betreff').value='';$('text').value='';$('neu').hidden=true;$('login').hidden=false;$('f1').hidden=false;$('f2').hidden=true;leute=[];$('leute').textContent='';offen=0;laedt=false}
+$('f1').onsubmit=function(e){e.preventDefault();adresse=$('mail').value.trim();melde('');$('holen').disabled=true;
+ ruf('trainerCode',[adresse],function(r){$('holen').disabled=false;if(!r.ok){melde(r.text,true);return}$('f1').hidden=true;$('f2').hidden=false;$('wohin').textContent='Wenn '+adresse+' freigeschaltet ist, kommt gleich ein Code. Er gilt 10 Minuten. Schau auch im Spam-Ordner nach.';$('code').value='';$('code').focus()},function(){$('holen').disabled=false})};
+$('f2').onsubmit=function(e){e.preventDefault();melde('');$('rein').disabled=true;
+ ruf('trainerAnmelden',[adresse,$('code').value.trim()],function(r){$('rein').disabled=false;if(!r.ok){melde(r.text,true);$('code').select();return}merken(r.sitz);$('login').hidden=true;$('laden').hidden=false;laden()},function(){$('rein').disabled=false})};
+$('andere').onclick=function(){melde('');login()};
+$('raus').onclick=function(){var t=sitz;merken('');login();melde('Du bist abgemeldet.');google.script.run.trainerAbmelden(t)};
+var aktiv=0;
+function tab(n){aktiv=n;[1,2,3,4].forEach(function(i){$('s'+i).hidden=i!==n;$('t'+i).setAttribute('aria-selected',i===n)});melde('')}
+$('t1').onclick=function(){tab(1)};$('t2').onclick=function(){tab(2)};
+function rechte(d){$('imp').hidden=!d.hochladen;darf=!!d.senden;var r={1:darf,2:d.anmeldungen,3:d.beitrag,4:d.mitglieder},da=[2,1,4,3].filter(function(n){return r[n]});
+ [1,2,3,4].forEach(function(n){$('t'+n).hidden=!r[n]});$('nav').hidden=da.length<2;document.querySelector('header').className=da.length<2?'ohne':'';
+ if(!da.length){tab(0);melde('Für dich ist noch nichts freigeschaltet.',true)}else if(!r[aktiv]){tab(da[0]);if(da[0]===3)beitragLaden();if(da[0]===4)mitgliederLaden()}
+ if(!darf)return;
+ gewaehlt=gewaehlt.filter(function(g){return d.senden.gruppen.indexOf(g)>=0});$('praefix').textContent='Davor steht automatisch: '+d.senden.praefix;
+ $('gruppen').textContent='';$('labels').textContent='';d.senden.gruppen.forEach(function(g){var b=el('button',{class:'chip',type:'button','aria-pressed':gewaehlt.indexOf(g)>=0},g.replace('Label: ',''));
+  b.onclick=function(){var i=gewaehlt.indexOf(g);if(i<0)gewaehlt.push(g);else gewaehlt.splice(i,1);b.setAttribute('aria-pressed',i<0);zaehlen()};$(g.indexOf('Label: ')===0?'labels':'gruppen').append(b)});$('lb').hidden=!$('labels').children.length;
+ var w=$('cc');w.textContent='';$('ccb').hidden=!d.senden.cc.length;ccWahl=ccWahl.filter(function(n){return d.senden.cc.indexOf(n)>=0});
+ d.senden.cc.forEach(function(n){var b=el('button',{class:'chip',type:'button','aria-pressed':ccWahl.indexOf(n)>=0},n);b.onclick=function(){var i=ccWahl.indexOf(n);if(i<0)ccWahl.push(n);else ccWahl.splice(i,1);b.setAttribute('aria-pressed',i<0);frage(false)};w.append(b)});
+ var v=$('vorlagen');v.textContent='';d.senden.vorlagen.forEach(function(x){var b=el('button',{class:'chip',type:'button'},x.name);b.onclick=function(){var a=$('betreff').value,t=$('text').value;$('betreff').value=x.betreff;$('text').value=x.text;frage(false);melde('');
+  if((a.trim()||t.trim())&&(a!==x.betreff||t!==x.text)){melde('Vorlage eingesetzt, dein Text wurde ersetzt.');var z=el('button',{class:'k',type:'button',style:'margin-top:10px'},'Rückgängig');z.onclick=function(){$('betreff').value=a;$('text').value=t;melde('')};$('meldung').append(el('br'),z)}};v.append(b)});zaehlen()}
+function vorschau_(v,zeilen){var u=$('vor');u.textContent='';zeilen.concat([['Betreff',v.betreff]]).forEach(function(z){if(!z[1])return;var d=el('div',{class:'zeile'});d.append(el('span',{class:'leise'},z[0]),el('span',null,z[1]));u.append(d)});
+ var f=el('iframe',{sandbox:'',title:'Vorschau der E-Mail'});f.srcdoc=v.html;u.append(f)}
+function frage(an){$('frage').hidden=!an;$('k1').hidden=an}
+function knopf(){$('senden').disabled=sendet||!zahl;$('test').disabled=sendet;$('jaa').disabled=sendet;$('senden').textContent='Vorschau und senden'}
+function zaehlen(){var n=++lauf;zahl=0;frage(false);knopf();$('namen').hidden=true;$('ohne').hidden=true;if(!gewaehlt.length){$('anzahl').textContent='Wähle mindestens eine Gruppe.';return}$('anzahl').textContent='Empfänger werden gezählt ...';
+ ruf('trainerAnzahl',[sitz,gewaehlt],function(r){if(n!==lauf)return;zahl=r.anzahl;var u=$('namen');u.textContent='';if(r.adressen)r.adressen.forEach(function(x){var l=el('li');l.append(el('div',null,x.mail),el('div',{class:'leise'},x.namen.join(', ')));u.append(l)});else r.namen.forEach(function(x){u.append(el('li',null,x))});u.hidden=!u.children.length;$('ohne').hidden=!r.ohne.length;$('ohne').textContent='Ohne E-Mail, werden nicht erreicht: '+r.ohne.join(', ');$('anzahl').textContent=zahl===1?'1 Empfänger':zahl+' Empfänger';knopf()},function(){if(n===lauf)$('anzahl').textContent='Konnte nicht gezählt werden.'})}
+function daten(){return{betreff:$('betreff').value,text:$('text').value,gruppen:gewaehlt,anzahl:zahl,cc:ccWahl}}
+function pruefen(){var b=$('betreff').value.trim(),t=$('text').value.trim(),l=(b+' '+t).match(/\[[^\]]+\]/g);if(!b||!t){melde('Bitte Betreff und Text ausfüllen.',true);return false}if(l){melde('Bitte noch ersetzen: '+l.filter(function(x,i){return l.indexOf(x)===i}).join(', '),true);return false}melde('');return true}
+$('senden').onclick=function(){if(!pruefen())return;$('fragetext').textContent='So kommt die Mail an. Jetzt an '+zahl+' Empfänger senden?';$('vor').textContent='Vorschau wird geladen ...';frage(true);
+ ruf('trainerVorschau',[sitz,daten()],function(v){if($('frage').hidden)return;vorschau_(v,[['Von',v.von],['Antwort an',v.antwort],['An',v.antwort],['CC',ccWahl.join(', ')],['BCC',zahl+' Empfänger']])},function(){$('vor').textContent=''})};
+$('test').onclick=function(){if(!pruefen())return;sendet=true;knopf();melde('Test wird gesendet ...');ruf('trainerTest',[sitz,daten()],function(r){sendet=false;knopf();melde(r.text,!r.ok)},function(){sendet=false;knopf()})};
+$('nein').onclick=function(){frage(false)};
+$('jaa').onclick=function(){sendet=true;knopf();melde('Wird gesendet ...');ruf('trainerSenden',[sitz,daten()],function(r){sendet=false;frage(false);knopf();melde(r.text,!r.ok);if(r.ok){ccWahl=[];Array.from($('cc').children).forEach(function(b){b.setAttribute('aria-pressed',false)});$('betreff').value='';$('text').value=''}},function(){sendet=false;frage(false);knopf()})};
+$('flos').onclick=function(){var n=$('fkind').value.trim(),f=Array.from($('dwahl').files),s=0,aus=[];
+ if(!n){melde('Bitte den Namen des Kindes eintragen.',true);$('fkind').focus();return}
+ if(!f.length){melde('Bitte zuerst eine Datei auswählen.',true);return}if(f.length>5){melde('Bitte höchstens 5 Dateien auf einmal.',true);return}
+ f.forEach(function(d){s+=d.size});if(s>16777216||f.some(function(d){return d.size>10485760})){melde('Zu groß: höchstens 10 MB pro Datei und 16 MB zusammen.',true);return}
+ function ende(){offen--;flosAus(false)}flosAus(true);offen++;melde((f.length===1?'Datei wird':f.length+' Dateien werden')+' hochgeladen, bitte warten ...');
+ (function weiter(i){if(i<f.length){verkleinern(f[i],function(b){aus.push({name:f[i].name,daten:b});weiter(i+1)},function(){ende();melde('Die Datei '+f[i].name+' lässt sich nicht lesen.',true)});return}
+  ruf('trainerFormulare',[sitz,n,aus],function(a){ende();if(a.ok){$('fkind').value='';$('dwahl').value=''}melde(a.text,a.ok?(a.schon?'warn':false):true)},ende)})(0)};
+/* Handyfotos verkleinern: lädt schneller, und die Texterkennung mag keine riesigen Bilder */
+function verkleinern(d,gut,schlecht){function roh(){var r=new FileReader();r.onerror=schlecht;r.onload=function(){gut(r.result.split(',')[1]||'',d.type)};r.readAsDataURL(d)}
+ if(!/^image\/(jpeg|png)$/.test(d.type)||d.size<1900000||!window.createImageBitmap)return roh();
+ createImageBitmap(d).then(function(b){var f=Math.min(1,2400/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*f);c.height=Math.round(b.height*f);var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);
+  gut(c.toDataURL('image/jpeg',.85).split(',')[1],'image/jpeg')}).catch(roh)}
+function uhr(t){var d=new Date(t);return d.getHours()+':'+('0'+d.getMinutes()).slice(-2)}
+function filterChips(tage){var u=$('filter');u.textContent='';if(tage.indexOf(filter)<0)filter='';[''].concat(tage).forEach(function(g){var b=el('button',{class:'chip',type:'button','aria-pressed':g===filter},g||'Alle Tage');b.onclick=function(){filter=g;filterChips(tage);malen()};u.append(b)})}
+function malen(){var q=$('suche').value.toLowerCase(),z=$('leute');z.textContent='';
+ var t=leute.filter(function(p){return p.name.toLowerCase().indexOf(q)>=0&&p.tage.indexOf(filter)>=0});
+ $('stand').textContent=(t.length===1?'1 Anmeldung':t.length+' Anmeldungen')+' · Stand '+uhr(geladen)+' Uhr';
+ if(!t.length)z.append(el('p',{class:'leise'},leute.length?'Niemand gefunden.':'Noch keine Anmeldungen.'));
+ t.forEach(function(p){var k=el('div',{class:'karte person'});k.append(el('b',null,p.name),el('div',{class:'leise'},(p.alter?p.alter+' Jahre · ':'')+'Start '+p.start),el('div',null,p.tage),el('div',{class:'leise'},p.erfahrung));
+  var r=el('div',{class:'proben',role:'group','aria-label':'Probetrainings'}),fe=el('div');
+  function fertig(){fe.textContent='';if(p.proben.every(Boolean))fe.append(el('p',{class:'voll5'},'Alle '+p.proben.length+' Probetrainings gemacht'))}
+  p.proben.forEach(function(w,i){var b=el('button',{class:'probe',type:'button','aria-pressed':w,'aria-label':'Probetraining '+(i+1)},i+1);
+   function setz(x){p.proben[i]=x;b.setAttribute('aria-pressed',x);fertig()}
+   b.onclick=function(){var neu=!p.proben[i];setz(neu);melde('');offen++;ruf('trainerHaken',[sitz,p.zeile,p.stempel,i+1,neu],function(){offen--},function(){offen--;setz(!neu)})};r.append(b)});
+  k.append(r,fe);fertig();if(p.mail)k.append(el('a',{href:'mailto:'+p.mail},p.mail));if(p.handy){if((p.handy.match(/[0-9]/g)||[]).length>=6)k.append(el('a',{href:'tel:'+p.handy.replace(/[^+0-9]/g,'')},p.handy));else k.append(el('div',{class:'leise'},'Handy: '+p.handy))}z.append(k)})}
+function laden(){if(laedt)return;laedt=true;$('neu').disabled=true;
+ ruf('trainerStart',[sitz],function(d){laedt=false;$('neu').disabled=false;if(offen||sendet)return;$('laden').hidden=true;$('login').hidden=true;$('neu').hidden=false;rechte(d);geladen=Date.now();ablauf(d.restMs);leute=d.leute;filterChips(d.tage);malen()},function(){laedt=false;$('neu').disabled=false;$('neu').hidden=false;$('laden').hidden=true})}
+$('neu').onclick=function(){melde('');laden();if(bl)beitragLaden();if(ml||aktiv===4)mitgliederLaden()};$('suche').oninput=malen;
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&sitz&&geladen&&Date.now()-geladen>60000&&!offen&&!sendet&&$('frage').hidden)laden()});
+var ml=null,mlaedt=false,mlauf=0,mf='',mda=[],mbereit=false;
+function glatt(s){return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss')}
+function mitgliederLaden(){if(mlaedt)return;mlaedt=true;var n=++mlauf;if(!ml)$('mstand').textContent='Lädt ...';
+ ruf('trainerMitglieder',[sitz],function(d){if(n!==mlauf)return;mlaedt=false;ml=d.liste;mda=d.labels;mbereit=d.bereit;mitgliederMalen()},function(){if(n!==mlauf)return;mlaedt=false;if(!ml)$('mstand').textContent='Konnte nicht geladen werden. Bitte oben auf Aktualisieren tippen.'})}
+function mitgliederMalen(){if(!ml)return;var u=$('mfilter'),z=$('mleute'),q=glatt($('msuche').value.trim()),da=mda.filter(function(l){return ml.some(function(p){return p.labels.indexOf(l)>=0})});if(da.indexOf(mf)<0)mf='';
+ u.textContent='';[''].concat(da).forEach(function(l){var b=el('button',{class:'chip',type:'button','aria-pressed':l===mf},l||'Alle');b.onclick=function(){mf=l;mitgliederMalen()};u.append(b)});
+ var t=ml.filter(function(p){return(!mf||p.labels.indexOf(mf)>=0)&&glatt([p.name,p.mail].concat(p.labels).join(' ')).indexOf(q)>=0});
+ $('mstand').textContent=t.length===1?'1 Person':t.length+' Personen';z.textContent='';if(!t.length)z.append(el('p',{class:'leise'},'Niemand gefunden.'));
+ t.forEach(function(p){var k=el('div',{class:'karte person'});k.append(el('b',null,p.name),el('div',{class:'leise'},p.labels.join(', ')));if(p.mail)k.append(el('div',{style:'overflow-wrap:anywhere'},p.mail));k.append(schlaegerFeld(p));z.append(k)})}
+function schlaegerFeld(p){var d=el('div',{class:'nf'});
+ function kn(t,c,f){var b=el('button',{class:c,type:'button'},t);b.onclick=f;return b}
+ function zu(){d.textContent='';if(p.schlaegerAm)d.append(el('div',{class:'leise',style:'margin-bottom:6px'},'Schläger-Formular geschickt am '+p.schlaegerAm));
+  if(!p.hatMail)d.append(el('div',{class:'warn'},'Keine E-Mail-Adresse hinterlegt'));else if(mbereit)d.append(kn(p.schlaegerAm?'Schläger-Formular nochmal schicken':'Schläger-Formular schicken','k',auf))}
+ function auf(){d.textContent='';var k=el('div',{class:'auf'}),u=el('div',{class:'knoepfe'}),nein=kn('Abbrechen','k',zu),ja=kn('Senden','k voll',function(){ja.disabled=nein.disabled=true;offen++;melde('Mail wird gesendet ...');
+   ruf('trainerSchlaeger',[sitz,p.mid],function(r){offen--;if(r.ok)p.schlaegerAm=r.schlaegerAm;zu();melde(r.text,!r.ok)},function(){offen--;ja.disabled=nein.disabled=false})});
+  k.append(el('b',null,'Schläger-Formular für '+p.name+' schicken?'),el('p',{class:'leise',style:'margin:8px 0 0'},'Betreff: '+p.betreff),el('p',{style:'white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0'},p.text),el('p',{class:'leise'},'Der Text ist fest. Der Jugendleiter bekommt eine Kopie.'));u.append(nein,ja);k.append(u);d.append(k)}
+ zu();return d}
+$('msuche').oninput=mitgliederMalen;$('t4').onclick=function(){tab(4);if(!ml)mitgliederLaden()};
+function beitragRuf(n,a,gut,schlecht){ruf('trainer'+n,[sitz].concat(a),gut,schlecht)}
+%%BEITRAG_JS%%
+if(sitz)laden();else login();
+</script></body></html>

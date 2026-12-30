@@ -1,0 +1,29 @@
+<style>
+nav button{padding:0 4px;font-size:15px}nav button[hidden]{display:none}.bkopf{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.bkopf p{margin:0;font-weight:650}.bkopf .k{flex:0 0 auto;padding:0 16px}
+.bz{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--linie)}.bz:first-child{border-top:0}.bz>div{min-width:0;overflow-wrap:anywhere}
+.jn{display:flex}.jn button{min-width:56px;min-height:44px;border:1.5px solid var(--linie);background:transparent;color:var(--text);font:inherit}.jn button:first-child{border-radius:10px 0 0 10px}.jn button:last-child{border-radius:0 10px 10px 0;border-left:0}
+.jn .ja[aria-pressed=true]{background:var(--gruen);border-color:var(--gruen);color:var(--karte);font-weight:650}.jn .nein[aria-pressed=true]{background:var(--rot);border-color:var(--rot);color:var(--karte);font-weight:650}
+</style>
+<section id="s3" hidden>
+ <div class="bkopf"><p id="bsumme"></p><button type="button" class="k" id="bcsv" disabled>Als CSV herunterladen</button></div>
+ <input type="search" id="bsuche" placeholder="Name suchen" aria-label="Name in Zusatzbeitrag suchen"><div class="chips" id="bfilter" style="margin-top:12px"></div>
+ <div id="bliste" class="karte" style="margin-top:14px"></div></section>
+<script>
+var bl=null,bz='',bf='Alle',blaedt=false;
+function beitragLaden(){if(blaedt)return;blaedt=true;if(!bl)$('bliste').textContent='Lädt ...';beitragRuf('Beitrag',[],function(d){blaedt=false;bl=d.liste;bz=d.zeitraum;beitragMalen()},function(){blaedt=false;if(!bl)$('bliste').textContent='Konnte nicht geladen werden.'})}
+function beitragLeeren(){bl=null;blaedt=false;$('bliste').textContent='';$('bsumme').textContent='';$('bcsv').disabled=true}
+function beitragMalen(){if(!bl)return;var ja=bl.filter(function(p){return p.bezahlt}).length,u=$('bfilter'),z=$('bliste'),q=$('bsuche').value.toLowerCase();
+ $('bsumme').textContent='Zusatzbeitrag '+bz+': '+ja+' von '+bl.length+' bezahlt';$('bcsv').disabled=!bl.length;u.textContent='';
+ [['Alle',bl.length],['Offen',bl.length-ja],['Bezahlt',ja]].forEach(function(f){var b=el('button',{class:'chip',type:'button','aria-pressed':bf===f[0]},f[0]+' ('+f[1]+')');b.onclick=function(){bf=f[0];beitragMalen()};u.append(b)});
+ var t=bl.filter(function(p){return(bf==='Alle'||(bf==='Bezahlt')===p.bezahlt)&&(p.vorname+' '+p.nachname).toLowerCase().indexOf(q)>=0});z.textContent='';
+ if(!t.length)z.append(el('p',{class:'leise',style:'margin:0'},bl.length?'Niemand gefunden.':'Im Label ist noch niemand.'));
+ t.forEach(function(p){var r=el('div',{class:'bz'}),i=el('div'),j=el('div',{class:'jn',role:'group','aria-label':'Bezahlt: '+p.vorname+' '+p.nachname}),name=[p.nachname,p.vorname].filter(Boolean).join(', ');
+  i.append(el('b',null,name||'(ohne Namen)'),el('div',{class:'leise'},p.mail||'Keine E-Mail'));if(p.am)i.append(el('div',{class:'leise'},'Geändert '+p.am+(p.von?' von '+p.von:'')));
+  [['ja',true],['nein',false]].forEach(function(w){var b=el('button',{class:w[0],type:'button','aria-pressed':p.bezahlt===w[1]},w[0]);b.onclick=function(){if(p.bezahlt===w[1]||p.laeuft)return;var alt=p.bezahlt;p.bezahlt=w[1];p.laeuft=true;melde('');beitragMalen();
+   beitragRuf('BeitragSetzen',[p.id,w[1]],function(a){p.laeuft=false;p.am=a.am;p.von=a.von;beitragMalen()},function(){p.laeuft=false;p.bezahlt=alt;beitragMalen()})};j.append(b)});
+  r.append(i,j);z.append(r)})}
+function beitragCsv(){function f(x){x=String(x==null?'':x);if(/^[=+\-@\t\r]/.test(x))x="'"+x;return'"'+x.replace(/"/g,'""')+'"'}
+ return'\ufeff'+[['Name','Vorname','E-Mail','Bezahlt','Geändert am','Geändert von']].concat(bl.map(function(p){return[p.nachname,p.vorname,p.mail,p.bezahlt?'ja':'nein',p.am,p.von]})).map(function(z){return z.map(f).join(';')}).join('\r\n')+'\r\n'}
+$('bcsv').onclick=function(){var a=el('a',{download:'Zusatzbeitrag_'+bz.replace(/[^0-9A-Za-z]+/g,'-')+'.csv'});a.href=URL.createObjectURL(new Blob([beitragCsv()],{type:'text/csv;charset=utf-8'}));document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},10000)};
+$('bsuche').oninput=beitragMalen;$('t3').onclick=function(){tab(3);if(!bl)beitragLaden()};
+</script>
